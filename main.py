@@ -2,6 +2,6 @@ from testData import testData
 
 
 
-data = testData(3,3)
+data = testData(nbStudents=3,nbEstablishments=3)
 print(data.toString())
 

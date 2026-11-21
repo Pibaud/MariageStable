@@ -12,7 +12,7 @@ class testData:
         for i in studentsList:
             self.students[i] = sample(estabList.copy(),len(estabList))
         for i in estabList:
-            self.establishments[i] = sample(studentsList.copy(),len(estabList))
+            self.establishments[i] = sample(studentsList.copy(),len(studentsList))
 
 
 
