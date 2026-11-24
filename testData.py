@@ -1,8 +1,8 @@
-from random import choice, sample
+from random import sample
 
 class testData:
     # Constructeur aléatoire: crée un jeu de test avec préférences aléatoires entre les nbStudents étudiants et les nbEstablishments établissements
-    def __init__(self, nbStudents: int, nbEstablishments: int, capacite=None):
+    def __init__(self, nbStudents: int, nbEstablishments: int):
         if nbStudents < 1 or nbEstablishments < 1:
             raise ValueError("Le nombre d'étudiants et d'établissements doit être positif.")
 
@@ -10,15 +10,7 @@ class testData:
         estabList = ["establishment_" + str(i) for i in range(nbEstablishments)]
         self.students = {}
         self.establishments = {}
-
-        if capacite is None:
-            self.capacite = self._genererCapacite(nbStudents, nbEstablishments)
-        else:
-            if len(capacite) != nbEstablishments:
-                raise ValueError("Il faut une capacité par établissement.")
-            if any(not isinstance(places, int) or places < 0 for places in capacite):
-                raise ValueError("Chaque capacité doit être un entier positif ou nul.")
-            self.capacite = list(capacite)
+        self.capacite = [1] * nbEstablishments
 
         for etudiant in studentsList:
             self.students[etudiant] = sample(estabList.copy(), len(estabList))
@@ -26,32 +18,6 @@ class testData:
             self.establishments[etablissement] = sample(
                 studentsList.copy(), len(studentsList)
             )
-
-    def _genererCapacite(self, nbStudents: int, nbEstablishments: int) -> list[int]:
-        capacites = [0] * nbEstablishments
-        if nbStudents == 0 or nbEstablishments == 0:
-            return capacites
-
-        if nbStudents < nbEstablishments:
-            for index in sample(range(nbEstablishments), nbStudents):
-                capacites[index] = 1
-            return capacites
-
-        for index in range(nbEstablishments):
-            capacites[index] = 1
-
-        capacite_max = (3 * nbStudents + 2 * nbEstablishments - 1) // (
-            2 * nbEstablishments
-        )
-        for _ in range(nbStudents - nbEstablishments):
-            disponibles = [
-                index
-                for index, places in enumerate(capacites)
-                if places < capacite_max
-            ]
-            capacites[choice(disponibles)] += 1
-
-        return capacites
 
     def toString(self):
         stri = "-------------------------|STUDENTS|-------------------------------------\n"

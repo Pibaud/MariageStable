@@ -2,46 +2,46 @@ MC_DO = "mc do"
 
 
 def mariage_stable(donnees):
-    """Algo mariage stable pour affecter les étudiants aux établissements."""
+    """Calcule un mariage stable 1-1 avec l'algorithme classique de Gale-Shapley.
+
+    Les étudiants proposent aux établissements dans l'ordre de leurs préférences.
+    Chaque établissement garde son meilleur candidat parmi ses propositions.
+    """
     etu_pref = donnees.getStudents()
     fac_pref = donnees.getEstablishments()
-    capacite = dict(zip(fac_pref, donnees.getCapacite()))
 
-    next_prop = {etu: 0 for etu in etu_pref}
-    assigne = {fac: [] for fac in fac_pref}
-    etu_libre = list(etu_pref)
+    prochain_choix = {etu: 0 for etu in etu_pref}
+    assigne = {fac: None for fac in fac_pref}
+    etudiants_libres = list(etu_pref)
 
-    while etu_libre:
-        etu = etu_libre.pop(0)
+    while etudiants_libres:
+        etu = etudiants_libres.pop(0)
         pref = etu_pref[etu]
 
-        if next_prop[etu] == len(pref):
+        if prochain_choix[etu] == len(pref):
             continue
 
-        fac = pref[next_prop[etu]]
-        next_prop[etu] += 1
+        fac = pref[prochain_choix[etu]]
+        prochain_choix[etu] += 1
+
+        if fac not in fac_pref or etu not in fac_pref[fac]:
+            continue
+
         classement = fac_pref[fac]
+        etu_actuel = assigne[fac]
 
-        if etu not in classement:
-            etu_libre.append(etu)
-            continue
-
-        if len(assigne[fac]) < capacite[fac]:
-            assigne[fac].append(etu)
+        if etu_actuel is None:
+            assigne[fac] = etu
+        elif classement.index(etu) < classement.index(etu_actuel):
+            assigne[fac] = etu
+            etudiants_libres.append(etu_actuel)
         else:
-            etu_pire = (
-                max(assigne[fac], key=classement.index)
-                if assigne[fac]
-                else None
-            )
-            if etu_pire is not None and classement.index(etu) < classement.index(etu_pire):
-                assigne[fac].remove(etu_pire)
-                assigne[fac].append(etu)
-                etu_libre.append(etu_pire)
-            else:
-                etu_libre.append(etu)
+            etudiants_libres.append(etu)
 
-    affectations = assigne
+    affectations = {
+        fac: ([etu] if etu is not None else [])
+        for fac, etu in assigne.items()
+    }
     etu_places = {
         etu
         for etudiants in affectations.values()
