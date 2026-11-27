@@ -1,4 +1,5 @@
 from random import sample
+import json
 
 class testData:
     # Constructeur aléatoire: crée un jeu de test avec préférences aléatoires entre les nbStudents étudiants et les nbEstablishments établissements
@@ -10,7 +11,6 @@ class testData:
         estabList = ["establishment_" + str(i) for i in range(nbEstablishments)]
         self.students = {}
         self.establishments = {}
-        self.capacite = [1] * nbEstablishments
 
         for etudiant in studentsList:
             self.students[etudiant] = sample(estabList.copy(), len(estabList))
@@ -38,9 +38,7 @@ class testData:
                 if (studI<len(prefs)-1):
                     stri += ">"
             stri += "\n"
-        stri += "----------------------|CAPACITY|-----------------------------------------\n"
-        for index, estab in enumerate(self.establishments):
-            stri += estab + " : " + str(self.capacite[index]) + "\n"
+    
         return stri
 
     def getStudents(self):
@@ -49,5 +47,8 @@ class testData:
     def getEstablishments(self):
         return self.establishments
 
-    def getCapacite(self):
-        return self.capacite
+    def loadJson(self,path):
+        with open(path, "r") as f:
+            data = json.load(f)
+        self.students = data["students"]
+        self.establishments = data["establishments"]
