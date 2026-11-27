@@ -1,10 +1,10 @@
-MC_DO = "mc do"
-
+import matplotlib.pyplot as plt
+from statistics import correlation
 
 def mariage_stable(donnees):
     """Calcule un mariage stable 1-1 avec l'algorithme classique de Gale-Shapley.
 
-    Les étudiants proposent aux établissements dans l'ordre de leurs préférences.
+    Les étudianats proposent aux établissements dans l'ordre de leurs préférences.
     Chaque établissement garde son meilleur candidat parmi ses propositions.
     """
     etu_pref = donnees.getStudents()
@@ -15,17 +15,11 @@ def mariage_stable(donnees):
     etudiants_libres = list(etu_pref)
 
     while etudiants_libres:
-        etu = etudiants_libres.pop(0)
+        etu = etudiants_libres.pop(-1)
+        
         pref = etu_pref[etu]
-
-        if prochain_choix[etu] == len(pref):
-            continue
-
         fac = pref[prochain_choix[etu]]
         prochain_choix[etu] += 1
-
-        if fac not in fac_pref or etu not in fac_pref[fac]:
-            continue
 
         classement = fac_pref[fac]
         etu_actuel = assigne[fac]
@@ -42,19 +36,33 @@ def mariage_stable(donnees):
         fac: ([etu] if etu is not None else [])
         for fac, etu in assigne.items()
     }
-    etu_places = {
-        etu
-        for etudiants in affectations.values()
-        for etu in etudiants
-    }
-    affectations[MC_DO] = [
-        etu for etu in etu_pref if etu not in etu_places
-    ]
     return affectations
 
 
-def calculer_stats(donnees, affectations):
-    """Calcule les rangs moyens des étudiants et des établissements."""
+def _calculer_quartiles(valeurs):
+    """Calcule Q1, la médiane et Q3 par interpolation linéaire."""
+    valeurs_triees = sorted(valeurs)
+    if not valeurs_triees:
+        return {"Q1": None, "mediane": None, "Q3": None}
+
+    def calculer_quantile(position_relative):
+        position = (len(valeurs_triees) - 1) * position_relative
+        indice_bas = int(position)
+        indice_haut = min(indice_bas + 1, len(valeurs_triees) - 1)
+        fraction = position - indice_bas
+        return (
+            valeurs_triees[indice_bas]
+            + (valeurs_triees[indice_haut] - valeurs_triees[indice_bas]) * fraction
+        )
+
+    return {
+        "Q1": calculer_quantile(0.25),
+        "mediane": calculer_quantile(0.5),
+        "Q3": calculer_quantile(0.75),
+    }
+
+
+def _calculer_rangs(donnees, affectations):
     etu_pref = donnees.getStudents()
     fac_pref = donnees.getEstablishments()
 
@@ -67,49 +75,135 @@ def calculer_stats(donnees, affectations):
     rangs_etu = {}
     for etu, pref in etu_pref.items():
         fac = etu_fac[etu]
-        if fac == MC_DO:
-            rangs_etu[etu] = len(pref) + 1
-        else:
-            rangs_etu[etu] = pref.index(fac) + 1
+        rangs_etu[etu] = pref.index(fac) + 1
 
     rangs_fac = {}
-    tous_rangs_fac = []
+    rangs_individuels_fac = []
     for fac, pref in fac_pref.items():
-        rangs = [
-            pref.index(etu) + 1
-            for etu in affectations[fac]
-        ]
-        rangs_fac[fac] = (
-            sum(rangs) / len(rangs) if rangs else None
-        )
-        tous_rangs_fac.extend(rangs)
+        rangs_etudiants = []
+        for etu in affectations[fac]:
+            rang = pref.index(etu) + 1
+            rangs_etudiants.append(rang)
 
-    rangs_fac[MC_DO] = None
-    moyennes_fac = [
-        rangs_fac[fac]
-        for fac in fac_pref
-        if rangs_fac[fac] is not None
-    ]
+        rangs_fac[fac] = sum(rangs_etudiants) / len(rangs_etudiants)
+        rangs_individuels_fac.extend(rangs_etudiants)
 
+    return rangs_etu, rangs_fac, rangs_individuels_fac
+
+
+def calculer_stats(donnees, affectations):
+    """Calcule les rangs moyens des étudiants et des établissements."""
+    rangs_etu, rangs_fac, rangs_individuels_fac = _calculer_rangs(
+        donnees, affectations
+    )
+
+    regret_etu = {
+        etu: (rangs_etu[etu]-1)/(len(rangs_etu)-1) for etu in rangs_etu
+        }
+
+    regret_fac = {
+        fac: (rangs_fac[fac]-1)/(len(rangs_fac)-1) for fac in rangs_fac
+        }
+    
     return {
         "situation_moyenne_etudiant": (
-            sum(rangs_etu.values()) / len(rangs_etu) if rangs_etu else None
+            sum(rangs_etu.values()) / len(rangs_etu) 
+        ),
+        "regret_moyen_étudiants": (
+            sum(regret_etu.values()) / len(regret_etu) 
         ),
         "situation_moyenne_etablissement": (
-            sum(tous_rangs_fac) / len(tous_rangs_fac)
-            if tous_rangs_fac
-            else None
+            sum(rangs_fac.values()) / len(rangs_fac)
         ),
-        "situation_moyenne_etablissement_balance": (
-            sum(moyennes_fac) / len(moyennes_fac) if moyennes_fac else None
+        "regret_moyen_établissements": (
+            sum(regret_fac.values()) / len(regret_fac) 
         ),
-        "etudiants_non_placés": len(affectations[MC_DO]),
+        "quartiles_etudiants": _calculer_quartiles(rangs_etu.values()),
+        "quartiles_etablissements": _calculer_quartiles(rangs_individuels_fac),
     }
 
 
-def presentation(affectations):
-    """Présente les étudiants affectés à chaque établissement."""
-    return "\n".join(
-        f"{fac} : {', '.join(etudiants) if etudiants else 'aucun étudiant'}"
-        for fac, etudiants in affectations.items()
+def afficher_boxplot_rangs(donnees, affectations):
+    """Affiche les distributions de rangs des étudiants et des établissements."""
+
+    rangs_etu, _, rangs_individuels_fac = _calculer_rangs(donnees, affectations)
+    figure, axes = plt.subplots()
+    axes.boxplot(
+        [list(rangs_etu.values()), rangs_individuels_fac],
+        tick_labels=["Étudiants", "Établissements"],
     )
+    axes.set_title("Distribution des rangs")
+    axes.set_ylabel("Rang dans la liste de préférences (1 = premier choix)")
+    axes.grid(axis="y", alpha=0.3)
+    figure.tight_layout()
+    plt.show()
+    return figure, axes
+
+
+def afficher_evolution_rang_moyen(
+    tailles, rangs_moyens_etudiants, rangs_moyens_etablissements
+):
+    """Compare les rangs moyens des étudiants et des établissements par taille."""
+    figure, axes = plt.subplots()
+    axes.plot(tailles, rangs_moyens_etudiants, label="Étudiants")
+    axes.plot(tailles, rangs_moyens_etablissements, label="Facultés / établissements")
+    axes.set_title("Évolution du rang moyen selon la taille de l'instance")
+    axes.set_xlabel("Taille de l'instance (étudiants et établissements)")
+    axes.set_ylabel("Rang moyen (plus petit = meilleur)")
+    axes.grid(True, alpha=0.3)
+    axes.legend()
+    figure.tight_layout()
+    plt.show()
+    return figure, axes
+
+
+def afficher_matrice_correlation_taille_rang(tailles, rangs_moyens_etablissements):
+    """Affiche la matrice de corrélation de Pearson entre taille et rang moyen."""
+    correlation_taille_rang = correlation(tailles, rangs_moyens_etablissements)
+    matrice = [
+        [1.0, correlation_taille_rang],
+        [correlation_taille_rang, 1.0],
+    ]
+    labels = ["Taille de l'instance", "Rang moyen établissement"]
+
+    figure, axes = plt.subplots()
+    image = axes.imshow(matrice, vmin=-1, vmax=1, cmap="coolwarm")
+    axes.set_xticks(range(len(labels)))
+    axes.set_xticklabels(labels, rotation=20, ha="right")
+    axes.set_yticks(range(len(labels)))
+    axes.set_yticklabels(labels)
+    axes.set_title("Corrélation taille / rang moyen des établissements")
+
+    for ligne in range(len(matrice)):
+        for colonne in range(len(matrice[ligne])):
+            axes.text(
+                colonne,
+                ligne,
+                f"{matrice[ligne][colonne]:.3f}",
+                ha="center",
+                va="center",
+            )
+
+    figure.colorbar(image, ax=axes, label="Corrélation de Pearson")
+    figure.tight_layout()
+    plt.show()
+    return matrice, figure, axes
+
+
+def afficher_stats(stats):
+    """Affiche les statistiques calculées."""
+    print("Situation moyenne des étudiants :", stats["situation_moyenne_etudiant"])
+    print(
+        "Regret moyenn (normalisé) des étudiants :",
+        stats["regret_moyen_étudiants"],
+    )
+    print(
+        "Situation moyenne des établissements :",
+        stats["situation_moyenne_etablissement"],
+    )
+    print(
+        "Regret moyen (normalisé) des établissements :",
+        stats["regret_moyen_établissements"],
+    )
+    print("Quartiles des étudiants :", stats["quartiles_etudiants"])
+    print("Quartiles des établissements :", stats["quartiles_etablissements"])
