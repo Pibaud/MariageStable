@@ -1,15 +1,21 @@
 import matplotlib.pyplot as plt
+from math import log2
 from statistics import correlation
 
-def mariage_stable(donnees):
+def app_mariage_stable(donnees):
+    etu_pref = donnees.getStudents()
+    fac_pref = donnees.getEstablishments()
+
+    return mariage_stable(etu_pref, fac_pref)
+
+
+def mariage_stable(etu_pref, fac_pref):
     """Calcule un mariage stable 1-1 avec l'algorithme classique de Gale-Shapley.
 
     Les étudianats proposent aux établissements dans l'ordre de leurs préférences.
     Chaque établissement garde son meilleur candidat parmi ses propositions.
     """
-    etu_pref = donnees.getStudents()
-    fac_pref = donnees.getEstablishments()
-
+    
     prochain_choix = {etu: 0 for etu in etu_pref}
     assigne = {fac: None for fac in fac_pref}
     etudiants_libres = list(etu_pref)
@@ -62,6 +68,14 @@ def _calculer_quartiles(valeurs):
     }
 
 
+def _calculer_top_k_coverage(rangs, taille_population):
+    top_k = round(taille_population / log2(taille_population))
+    couverture = (
+        sum(rang <= top_k for rang in rangs) / taille_population * 100
+    )
+    return top_k, couverture
+
+
 def _calculer_rangs(donnees, affectations):
     etu_pref = donnees.getStudents()
     fac_pref = donnees.getEstablishments()
@@ -104,8 +118,23 @@ def calculer_stats(donnees, affectations):
     regret_fac = {
         fac: (rangs_fac[fac]-1)/(len(rangs_fac)-1) for fac in rangs_fac
         }
+
+    top_k_etu, couverture_top_k_etu = _calculer_top_k_coverage(
+        rangs_etu.values(), len(donnees.getStudents())
+    )
+    top_k_fac, couverture_top_k_fac = _calculer_top_k_coverage(
+        rangs_individuels_fac, len(donnees.getEstablishments())
+    )
     
     return {
+        "taille_instance": len(donnees.getStudents()),
+        "egalitarian_cost": (
+            sum(rangs_etu.values()) + sum(rangs_individuels_fac)
+        ),
+        "top_k_etudiants": top_k_etu,
+        "top_k_coverage_etudiants": couverture_top_k_etu,
+        "top_k_etablissements": top_k_fac,
+        "top_k_coverage_etablissements": couverture_top_k_fac,
         "situation_moyenne_etudiant": (
             sum(rangs_etu.values()) / len(rangs_etu) 
         ),
@@ -192,7 +221,20 @@ def afficher_matrice_correlation_taille_rang(tailles, rangs_moyens_etablissement
 
 def afficher_stats(stats):
     """Affiche les statistiques calculées."""
-    print("Situation moyenne des étudiants :", stats["situation_moyenne_etudiant"])
+    print("___________________________________________________________")
+    print(f"Statistiques du mariage stable pour n = {stats['taille_instance']}")
+    print("Egalitarian Cost :", stats["egalitarian_cost"])
+    print(
+        f"Top-k sliding coverage des étudiants "
+        f"(k={stats['top_k_etudiants']}) : "
+        f"{stats['top_k_coverage_etudiants']} %"
+    )
+    print(
+        f"Top-k sliding coverage des établissements "
+        f"(k={stats['top_k_etablissements']}) : "
+        f"{stats['top_k_coverage_etablissements']} %"
+    )
+    """print("Situation moyenne des étudiants :", stats["situation_moyenne_etudiant"])
     print(
         "Regret moyenn (normalisé) des étudiants :",
         stats["regret_moyen_étudiants"],
@@ -200,10 +242,12 @@ def afficher_stats(stats):
     print(
         "Situation moyenne des établissements :",
         stats["situation_moyenne_etablissement"],
-    )
+    )"""
     print(
         "Regret moyen (normalisé) des établissements :",
         stats["regret_moyen_établissements"],
-    )
+    ) 
+    """
     print("Quartiles des étudiants :", stats["quartiles_etudiants"])
     print("Quartiles des établissements :", stats["quartiles_etablissements"])
+    """
