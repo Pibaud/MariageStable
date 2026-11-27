@@ -20,3 +20,17 @@ Le script `main.py` trace l'évolution des rangs moyens des étudiants et des
 facultés pour des instances de 10 à 1000 participants, par pas de 10.
 Il affiche également la matrice de corrélation de Pearson entre la taille de
 l'instance et le rang moyen des établissements.
+
+## Créer ou visualiser un dataset
+
+Un outil est disponible pour la création et la visualisation de datasets personnalisés:
+
+```bash
+python creation_dataset.py
+```
+
+Il permet de générer un dataset avec le même nombre d'étudiants et
+d'établissements. Pour chaque groupe, il faut indiquer son effectif et sa probabilité d'apparaître comme préférences.
+La seed est saisissable lors de la génération ; laissez le champ vide pour en
+obtenir une automatiquement. Elle est affichée et enregistrée dans le JSON
+pour reproduire le dataset en rappelant `generer_dataset` avec la même seed.
