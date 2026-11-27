@@ -12,27 +12,39 @@ def app_mariage_stable(donnees):
 def mariage_stable(etu_pref, fac_pref):
     """Calcule un mariage stable 1-1 avec l'algorithme classique de Gale-Shapley.
 
-    Les étudianats proposent aux établissements dans l'ordre de leurs préférences.
+    Les étudiants proposent aux établissements dans l'ordre de leurs préférences.
     Chaque établissement garde son meilleur candidat parmi ses propositions.
     """
-    
     prochain_choix = {etu: 0 for etu in etu_pref}
     assigne = {fac: None for fac in fac_pref}
     etudiants_libres = list(etu_pref)
 
+    # Pré-calcul des rangs en O(n^2) pour obtenir des comparaisons en O(1)
+    rangs_fac = {
+        fac: {etu: rang for rang, etu in enumerate(prefs)}
+        for fac, prefs in fac_pref.items()
+    }
+
     while etudiants_libres:
         etu = etudiants_libres.pop(-1)
-        
+
         pref = etu_pref[etu]
+        if prochain_choix[etu] >= len(pref):
+            continue
+
         fac = pref[prochain_choix[etu]]
         prochain_choix[etu] += 1
 
-        classement = fac_pref[fac]
+        classement = rangs_fac.get(fac, {})
+        if etu not in classement:
+            etudiants_libres.append(etu)
+            continue
+
         etu_actuel = assigne[fac]
 
         if etu_actuel is None:
             assigne[fac] = etu
-        elif classement.index(etu) < classement.index(etu_actuel):
+        elif classement[etu] < classement[etu_actuel]:
             assigne[fac] = etu
             etudiants_libres.append(etu_actuel)
         else:
@@ -43,7 +55,6 @@ def mariage_stable(etu_pref, fac_pref):
         for fac, etu in assigne.items()
     }
     return affectations
-
 
 def _calculer_quartiles(valeurs):
     """Calcule Q1, la médiane et Q3 par interpolation linéaire."""
@@ -128,13 +139,13 @@ def calculer_stats(donnees, affectations):
     
     return {
         "taille_instance": len(donnees.getStudents()),
-        "egalitarian_cost": (
-            sum(rangs_etu.values()) + sum(rangs_individuels_fac)
-        ),
         "top_k_etudiants": top_k_etu,
         "top_k_coverage_etudiants": couverture_top_k_etu,
         "top_k_etablissements": top_k_fac,
         "top_k_coverage_etablissements": couverture_top_k_fac,
+        "egalitarian_cost": (
+            sum(rangs_etu.values()) + sum(rangs_individuels_fac)
+        ),
         "situation_moyenne_etudiant": (
             sum(rangs_etu.values()) / len(rangs_etu) 
         ),
@@ -223,7 +234,7 @@ def afficher_stats(stats):
     """Affiche les statistiques calculées."""
     print("___________________________________________________________")
     print(f"Statistiques du mariage stable pour n = {stats['taille_instance']}")
-    print("Egalitarian Cost :", stats["egalitarian_cost"])
+    print("Statistiques séparées :")
     print(
         f"Top-k sliding coverage des étudiants "
         f"(k={stats['top_k_etudiants']}) : "
@@ -251,3 +262,9 @@ def afficher_stats(stats):
     print("Quartiles des étudiants :", stats["quartiles_etudiants"])
     print("Quartiles des établissements :", stats["quartiles_etablissements"])
     """
+    print("statistiques egalitaire : ")
+    print("equalitarian_cost : ", stats["egalitarian_cost"])
+    print("equalitarian_mean : ", stats["situation_moyenne_etudiant"] + stats["situation_moyenne_etablissement"]/2)
+    print("equalitarian_median : ", (stats["quartiles_etudiants"]["mediane"] + stats["quartiles_etablissements"]["mediane"])/2)
+    print("equalitarian_coverage : ", (stats["top_k_coverage_etudiants"] + stats["top_k_coverage_etablissements"])/2)
+    

@@ -10,7 +10,7 @@ from mariagestable import (
 )
 
 
-K_FOLD = 500
+K_FOLD = 100
 
 
 def calculer_stats_moyennes(taille_instance, k_fold):
@@ -46,7 +46,7 @@ def calculer_stats_moyennes(taille_instance, k_fold):
 
 
 def main():
-    nb = [10, 100, 1000, 5000]
+    nb = [10, 100, 1000]
     rangs_moyens_etudiants = []
     rangs_moyens_etablissements = []
 
