@@ -1,6 +1,56 @@
-import matplotlib.pyplot as plt
 from math import log2
+from pathlib import Path
 from statistics import correlation
+import matplotlib
+import matplotlib.pyplot as plt
+from matplotlib.ticker import NullFormatter, ScalarFormatter
+
+
+METRIQUES_COMPARAISON: list[tuple[str, str, str, bool, str | None]] = [
+    (
+        "top_k_coverage_etudiants",
+        "Top-k sliding coverage des étudiants (k = round(n / log₂(n)))",
+        "Couverture (%)",
+        False,
+        "top_k_etudiants",
+    ),
+    (
+        "top_k_coverage_etablissements",
+        "Top-k sliding coverage des établissements (k = round(n / log₂(n)))",
+        "Couverture (%)",
+        False,
+        "top_k_etablissements",
+    ),
+    (
+        "rang_moyen_etudiants",
+        "Rang moyen des étudiants",
+        "Rang moyen",
+        False,
+        None,
+    ),
+    (
+        "rang_moyen_etablissements",
+        "Rang moyen des établissements",
+        "Rang moyen",
+        False,
+        None,
+    ),
+    (
+        "egalitarian_cost",
+        "Egalitarian cost (somme totale des rangs)",
+        "Coût total (échelle log)",
+        True,
+        None,
+    ),
+    (
+        "egalitarian_cost_moyen",
+        "Egalitarian cost moyen (par participant)",
+        "Rang moyen global",
+        False,
+        None,
+    ),
+]
+
 
 def app_mariage_stable(donnees):
     etu_pref = donnees.getStudents()
@@ -56,34 +106,14 @@ def mariage_stable(etu_pref, fac_pref):
     }
     return affectations
 
-def _calculer_quartiles(valeurs):
-    """Calcule Q1, la médiane et Q3 par interpolation linéaire."""
-    valeurs_triees = sorted(valeurs)
-    if not valeurs_triees:
-        return {"Q1": None, "mediane": None, "Q3": None}
 
-    def calculer_quantile(position_relative):
-        position = (len(valeurs_triees) - 1) * position_relative
-        indice_bas = int(position)
-        indice_haut = min(indice_bas + 1, len(valeurs_triees) - 1)
-        fraction = position - indice_bas
-        return (
-            valeurs_triees[indice_bas]
-            + (valeurs_triees[indice_haut] - valeurs_triees[indice_bas]) * fraction
-        )
-
-    return {
-        "Q1": calculer_quantile(0.25),
-        "mediane": calculer_quantile(0.5),
-        "Q3": calculer_quantile(0.75),
-    }
-
-
-def _calculer_top_k_coverage(rangs, taille_population):
-    top_k = round(taille_population / log2(taille_population))
-    couverture = (
-        sum(rang <= top_k for rang in rangs) / taille_population * 100
+def _calculer_top_k_coverage(rangs, taille_population: int) -> tuple[int, float]:
+    top_k = (
+        1
+        if taille_population <= 1
+        else max(1, round(taille_population / log2(taille_population)))
     )
+    couverture = sum(rang <= top_k for rang in rangs) / taille_population * 100
     return top_k, couverture
 
 
@@ -116,56 +146,44 @@ def _calculer_rangs(donnees, affectations):
     return rangs_etu, rangs_fac, rangs_individuels_fac
 
 
-def calculer_stats(donnees, affectations):
-    """Calcule les rangs moyens des étudiants et des établissements."""
+def calculer_stats(donnees, affectations) -> dict[str, int | float]:
+    """Calcule les métriques retenues pour une exécution du mariage stable."""
     rangs_etu, rangs_fac, rangs_individuels_fac = _calculer_rangs(
         donnees, affectations
     )
 
-    regret_etu = {
-        etu: (rangs_etu[etu]-1)/(len(rangs_etu)-1) for etu in rangs_etu
-        }
-
-    regret_fac = {
-        fac: (rangs_fac[fac]-1)/(len(rangs_fac)-1) for fac in rangs_fac
-        }
+    nb_etudiants = len(rangs_etu)
+    nb_etablissements = len(rangs_fac)
 
     top_k_etu, couverture_top_k_etu = _calculer_top_k_coverage(
-        rangs_etu.values(), len(donnees.getStudents())
+        rangs_etu.values(), nb_etudiants
     )
     top_k_fac, couverture_top_k_fac = _calculer_top_k_coverage(
-        rangs_individuels_fac, len(donnees.getEstablishments())
+        rangs_individuels_fac, nb_etablissements
     )
-    
+
+    rang_moyen_etu = sum(rangs_etu.values()) / nb_etudiants
+    rang_moyen_fac = sum(rangs_fac.values()) / nb_etablissements
+    egalitarian_cost = sum(rangs_etu.values()) + sum(rangs_individuels_fac)
+    egalitarian_cost_moyen = egalitarian_cost / (
+        nb_etudiants + len(rangs_individuels_fac)
+    )
+
     return {
-        "taille_instance": len(donnees.getStudents()),
+        "taille_instance": nb_etudiants,
         "top_k_etudiants": top_k_etu,
         "top_k_coverage_etudiants": couverture_top_k_etu,
         "top_k_etablissements": top_k_fac,
         "top_k_coverage_etablissements": couverture_top_k_fac,
-        "egalitarian_cost": (
-            sum(rangs_etu.values()) + sum(rangs_individuels_fac)
-        ),
-        "situation_moyenne_etudiant": (
-            sum(rangs_etu.values()) / len(rangs_etu) 
-        ),
-        "regret_moyen_étudiants": (
-            sum(regret_etu.values()) / len(regret_etu) 
-        ),
-        "situation_moyenne_etablissement": (
-            sum(rangs_fac.values()) / len(rangs_fac)
-        ),
-        "regret_moyen_établissements": (
-            sum(regret_fac.values()) / len(regret_fac) 
-        ),
-        "quartiles_etudiants": _calculer_quartiles(rangs_etu.values()),
-        "quartiles_etablissements": _calculer_quartiles(rangs_individuels_fac),
+        "rang_moyen_etudiants": rang_moyen_etu,
+        "rang_moyen_etablissements": rang_moyen_fac,
+        "egalitarian_cost": egalitarian_cost,
+        "egalitarian_cost_moyen": egalitarian_cost_moyen,
     }
 
 
 def afficher_boxplot_rangs(donnees, affectations):
     """Affiche les distributions de rangs des étudiants et des établissements."""
-
     rangs_etu, _, rangs_individuels_fac = _calculer_rangs(donnees, affectations)
     figure, axes = plt.subplots()
     axes.boxplot(
@@ -189,12 +207,85 @@ def afficher_evolution_rang_moyen(
     axes.plot(tailles, rangs_moyens_etablissements, label="Facultés / établissements")
     axes.set_title("Évolution du rang moyen selon la taille de l'instance")
     axes.set_xlabel("Taille de l'instance (étudiants et établissements)")
-    axes.set_ylabel("Rang moyen (plus petit = meilleur)")
+    axes.set_ylabel("Rang moyen")
     axes.grid(True, alpha=0.3)
     axes.legend()
     figure.tight_layout()
     plt.show()
     return figure, axes
+
+
+def afficher_comparaison_datasets(
+    resultats_par_dataset: dict[str, list[dict[str, int | float]]],
+    dossier_sortie: str | Path = "graphiques",
+):
+    """Génère et enregistre un graphique par statistique comparant les datasets."""
+    if not resultats_par_dataset:
+        return {}
+
+    dossier = Path(dossier_sortie)
+    dossier.mkdir(parents=True, exist_ok=True)
+    backend_interactif = matplotlib.get_backend().lower() != "agg"
+
+    figures = {}
+    for cle_stat, titre, label_y, echelle_log_y, cle_top_k in METRIQUES_COMPARAISON:
+        figure, axes = plt.subplots()
+        tailles_ref: list[int | float] = []
+        valeurs_k_ref: list[int] = []
+
+        for nom_dataset, liste_stats in resultats_par_dataset.items():
+            if not liste_stats:
+                continue
+            tailles = [stats["taille_instance"] for stats in liste_stats]
+            valeurs = [stats[cle_stat] for stats in liste_stats]
+            if not tailles_ref:
+                tailles_ref = tailles
+                if cle_top_k is not None:
+                    valeurs_k_ref = [
+                        round(stats[cle_top_k]) for stats in liste_stats
+                    ]
+            axes.plot(tailles, valeurs, marker="o", label=nom_dataset)
+
+        if len(tailles_ref) > 1:
+            axes.set_xscale("log")
+            axes.set_xticks(tailles_ref)
+            axes.xaxis.set_minor_formatter(NullFormatter())
+            if cle_top_k is not None and len(valeurs_k_ref) == len(tailles_ref):
+                axes.set_xticklabels(
+                    [
+                        f"{int(n)}\n(k={k})"
+                        for n, k in zip(tailles_ref, valeurs_k_ref)
+                    ]
+                )
+            else:
+                axes.xaxis.set_major_formatter(ScalarFormatter())
+
+        if echelle_log_y:
+            axes.set_yscale("log")
+
+        axes.set_title(titre)
+        axes.set_xlabel(
+            "Taille de l'instance n (et seuil k associé)"
+            if cle_top_k is not None
+            else "Taille de l'instance n"
+        )
+        axes.set_ylabel(label_y)
+        axes.grid(True, which="major", alpha=0.3)
+        axes.legend()
+        figure.tight_layout()
+
+        chemin_png = dossier / f"{cle_stat}.png"
+        figure.savefig(chemin_png, dpi=150)
+
+        if backend_interactif:
+            figures[cle_stat] = (figure, axes)
+        else:
+            plt.close(figure)
+
+    if backend_interactif:
+        plt.show()
+
+    return figures
 
 
 def afficher_matrice_correlation_taille_rang(tailles, rangs_moyens_etablissements):
@@ -228,43 +319,3 @@ def afficher_matrice_correlation_taille_rang(tailles, rangs_moyens_etablissement
     figure.tight_layout()
     plt.show()
     return matrice, figure, axes
-
-
-def afficher_stats(stats):
-    """Affiche les statistiques calculées."""
-    print("___________________________________________________________")
-    print(f"Statistiques du mariage stable pour n = {stats['taille_instance']}")
-    print("Statistiques séparées :")
-    print(
-        f"Top-k sliding coverage des étudiants "
-        f"(k={stats['top_k_etudiants']}) : "
-        f"{stats['top_k_coverage_etudiants']} %"
-    )
-    print(
-        f"Top-k sliding coverage des établissements "
-        f"(k={stats['top_k_etablissements']}) : "
-        f"{stats['top_k_coverage_etablissements']} %"
-    )
-    """print("Situation moyenne des étudiants :", stats["situation_moyenne_etudiant"])
-    print(
-        "Regret moyenn (normalisé) des étudiants :",
-        stats["regret_moyen_étudiants"],
-    )
-    print(
-        "Situation moyenne des établissements :",
-        stats["situation_moyenne_etablissement"],
-    )"""
-    print(
-        "Regret moyen (normalisé) des établissements :",
-        stats["regret_moyen_établissements"],
-    ) 
-    """
-    print("Quartiles des étudiants :", stats["quartiles_etudiants"])
-    print("Quartiles des établissements :", stats["quartiles_etablissements"])
-    """
-    print("statistiques egalitaire : ")
-    print("equalitarian_cost : ", stats["egalitarian_cost"])
-    print("equalitarian_mean : ", stats["situation_moyenne_etudiant"] + stats["situation_moyenne_etablissement"]/2)
-    print("equalitarian_median : ", (stats["quartiles_etudiants"]["mediane"] + stats["quartiles_etablissements"]["mediane"])/2)
-    print("equalitarian_coverage : ", (stats["top_k_coverage_etudiants"] + stats["top_k_coverage_etablissements"])/2)
-    

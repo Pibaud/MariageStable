@@ -1,73 +1,98 @@
 from statistics import mean
 
-from testData import testData
+from Dataset import Dataset
+from DatasetAleatoire import DatasetAleatoire
+from DatasetPopularite import DatasetPopularite
 from mariagestable import (
+    afficher_comparaison_datasets,
     app_mariage_stable,
     calculer_stats,
-    afficher_evolution_rang_moyen,
-    afficher_matrice_correlation_taille_rang,
-    afficher_stats,
 )
 
+SEED = 42
+NB_EXPERIENCES = 100
 
-K_FOLD = 100
 
+def calculer_stats_moyennes(
+    taille_instance: int,
+    nb_experiences: int,
+    classe_dataset: type[Dataset] = DatasetAleatoire,
+    seed: int | None = None,
+    **kwargs_dataset,
+) -> dict[str, int | float]:
+    if nb_experiences < 1:
+        raise ValueError("nb_experiences doit être supérieur ou égal à 1.")
 
-def calculer_stats_moyennes(taille_instance, k_fold):
-    if k_fold < 1:
-        raise ValueError("k_fold doit être supérieur ou égal à 1.")
-
-    stats_par_fold = []
-    for _ in range(k_fold):
-        donnees = testData(
+    stats_par_experience: list[dict[str, int | float]] = []
+    for i in range(nb_experiences):
+        seed_experience = seed + i if seed is not None else None
+        donnees = classe_dataset(
             nbStudents=taille_instance,
             nbEstablishments=taille_instance,
+            seed=seed_experience,
+            **kwargs_dataset,
         )
         affectations = app_mariage_stable(donnees)
-        stats_par_fold.append(calculer_stats(donnees, affectations))
+        stats_par_experience.append(calculer_stats(donnees, affectations))
 
-    stats_moyennes = {"taille_instance": taille_instance}
-    for nom_stat, valeur in stats_par_fold[0].items():
+    stats_moyennes: dict[str, int | float] = {
+        "taille_instance": taille_instance
+    }
+    for nom_stat in stats_par_experience[0]:
         if nom_stat == "taille_instance":
             continue
-        if isinstance(valeur, dict):
-            stats_moyennes[nom_stat] = {
-                nom_quartile: mean(
-                    stats[nom_stat][nom_quartile] for stats in stats_par_fold
-                )
-                for nom_quartile in valeur
-            }
-        else:
-            stats_moyennes[nom_stat] = mean(
-                stats[nom_stat] for stats in stats_par_fold
-            )
+        stats_moyennes[nom_stat] = mean(
+            stats[nom_stat] for stats in stats_par_experience
+        )
 
     return stats_moyennes
 
 
+def executer_scenario(
+    tailles: list[int],
+    nb_experiences: int,
+    classe_dataset: type[Dataset],
+    **kwargs_dataset,
+) -> list[dict[str, int | float]]:
+    return [
+        calculer_stats_moyennes(
+            n,
+            nb_experiences,
+            classe_dataset=classe_dataset,
+            **kwargs_dataset,
+        )
+        for n in tailles
+    ]
+
+
 def main():
-    nb = [10, 100, 1000]
-    rangs_moyens_etudiants = []
-    rangs_moyens_etablissements = []
+    nb = [10, 25, 50, 100, 250, 500, 1000]
 
-    for n in nb:
-        stats = calculer_stats_moyennes(n, K_FOLD)
-        rangs_moyens_etudiants.append(stats["situation_moyenne_etudiant"])
-        rangs_moyens_etablissements.append(stats["situation_moyenne_etablissement"])
-        afficher_stats(stats)
+    scenarios = [
+        ("Dataset Aléatoire", DatasetAleatoire, {}),
+        (
+            "Dataset Popularité (80% / 20%)",
+            DatasetPopularite,
+            {
+                "part_etablissements_populaires": 0.20,
+                "probabilite_populaires": 0.80,
+            },
+        ),
+    ]
 
-    """
-    afficher_evolution_rang_moyen(
-        list(nb),
-        rangs_moyens_etudiants,
-        rangs_moyens_etablissements,
+    resultats: dict[str, list[dict[str, int | float]]] = {}
+    for nom_scenario, classe_dataset, kwargs_dataset in scenarios:
+        resultats[nom_scenario] = executer_scenario(
+            nb,
+            NB_EXPERIENCES,
+            classe_dataset,
+            **kwargs_dataset,
+        )
+
+    afficher_comparaison_datasets(
+        resultats,
+        dossier_sortie=f"graphiques_{NB_EXPERIENCES}_experiences",
     )
-
-    matrice_correlation, _, _ = afficher_matrice_correlation_taille_rang(
-        list(nb),
-        rangs_moyens_etablissements,
-    )
-    """
 
 
 if __name__ == "__main__":
