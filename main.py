@@ -2,7 +2,7 @@ from statistics import mean
 
 from Dataset import Dataset
 from DatasetAleatoire import DatasetAleatoire
-from DatasetPopularite import DatasetPopularite
+from DatasetParcoursup import DatasetParcoursup
 from mariagestable import (
     afficher_comparaison_datasets,
     app_mariage_stable,
@@ -10,7 +10,7 @@ from mariagestable import (
 )
 
 SEED = 42
-NB_EXPERIENCES = 100
+NB_EXPERIENCES = 10
 
 
 def calculer_stats_moyennes(
@@ -71,11 +71,11 @@ def main():
     scenarios = [
         ("Dataset Aléatoire", DatasetAleatoire, {}),
         (
-            "Dataset Popularité (80% / 20%)",
-            DatasetPopularite,
+            "Dataset Parcoursup (ω_etu=0.60, ω_etab=0.85)",
+            DatasetParcoursup,
             {
-                "part_etablissements_populaires": 0.20,
-                "probabilite_populaires": 0.80,
+                "omega_etudiants": 0.60,
+                "omega_etablissements": 0.85,
             },
         ),
     ]
