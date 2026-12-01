@@ -10,7 +10,7 @@ from mariagestable import (
 )
 
 SEED = 42
-NB_EXPERIENCES = 10
+NB_EXPERIENCES = 100
 N = [10, 25, 50, 100, 250, 500, 1000]
 
 def calculer_stats_moyennes(

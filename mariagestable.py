@@ -6,34 +6,30 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import NullFormatter, ScalarFormatter
 
 
-METRIQUES_COMPARAISON: list[tuple[str, str, str, bool, str | None]] = [
+METRIQUES_COMPARAISON: list[
+    tuple[str, str, str, bool, str | None, list[tuple[str, str, str, str]]]
+] = [
     (
-        "top_k_coverage_etudiants",
-        "Top-k coverage des étudiants",
+        "top_k_coverage",
+        "Top-k coverage (étudiants et établissements)",
         "Couverture (%)",
         False,
         "top_k_etudiants",
+        [
+            ("top_k_coverage_etudiants", "Étudiants", "-", "o"),
+            ("top_k_coverage_etablissements", "Établissements", "--", "s"),
+        ],
     ),
     (
-        "top_k_coverage_etablissements",
-        "Top-k coverage des établissements",
-        "Couverture (%)",
-        False,
-        "top_k_etablissements",
-    ),
-    (
-        "rang_moyen_normalise_etudiants",
-        "Rang moyen normalisé des étudiants",
+        "rang_moyen_normalise",
+        "Rang moyen normalisé (étudiants et établissements)",
         "Rang moyen normalisé (%)",
         False,
         None,
-    ),
-    (
-        "rang_moyen_normalise_etablissements",
-        "Rang moyen normalisé des établissements",
-        "Rang moyen normalisé (%)",
-        False,
-        None,
+        [
+            ("rang_moyen_normalise_etudiants", "Étudiants", "-", "o"),
+            ("rang_moyen_normalise_etablissements", "Établissements", "--", "s"),
+        ],
     ),
     (
         "egalitarian_cost",
@@ -41,7 +37,10 @@ METRIQUES_COMPARAISON: list[tuple[str, str, str, bool, str | None]] = [
         "Coût total (échelle log)",
         True,
         None,
-    )
+        [
+            ("egalitarian_cost", "", "-", "o"),
+        ],
+    ),
 ]
 
 
@@ -221,36 +220,85 @@ def afficher_evolution_rang_moyen(
     return figure, axes
 
 
+def _exporter_legende_separee(
+    handles,
+    labels: list[str],
+    chemin_png: Path,
+    ncol: int = 2,
+) -> None:
+    """Exporte une image PNG ne contenant que la légende (sans axes)."""
+    fig_leg, ax_leg = plt.subplots(figsize=(7, 0.8))
+    ax_leg.axis("off")
+    ax_leg.legend(
+        handles,
+        labels,
+        loc="center",
+        ncol=ncol,
+        frameon=True,
+        fontsize=9.5,
+    )
+    fig_leg.savefig(chemin_png, dpi=150, bbox_inches="tight", pad_inches=0.05)
+    plt.close(fig_leg)
+
+
 def afficher_comparaison_datasets(
     resultats_par_dataset: dict[str, list[dict[str, int | float]]],
     dossier_sortie: str | Path = "graphiques",
+    exporter_legende_separee: bool = True,
 ):
-    """Génère et enregistre un graphique par statistique comparant les datasets."""
+    """Génère et enregistre un graphique par statistique et sa légende séparée."""
     if not resultats_par_dataset:
         return {}
 
     dossier = Path(dossier_sortie)
     dossier.mkdir(parents=True, exist_ok=True)
     backend_interactif = matplotlib.get_backend().lower() != "agg"
+    palette = plt.get_cmap("tab10")
 
     figures = {}
-    for cle_stat, titre, label_y, echelle_log_y, cle_top_k in METRIQUES_COMPARAISON:
-        figure, axes = plt.subplots()
+    for (
+        nom_fichier,
+        titre,
+        label_y,
+        echelle_log_y,
+        cle_top_k,
+        series,
+    ) in METRIQUES_COMPARAISON:
+        figure, axes = plt.subplots(figsize=(9, 5.5))
         tailles_ref: list[int | float] = []
         valeurs_k_ref: list[int] = []
 
-        for nom_dataset, liste_stats in resultats_par_dataset.items():
+        for idx_dataset, (nom_dataset, liste_stats) in enumerate(
+            resultats_par_dataset.items()
+        ):
             if not liste_stats:
                 continue
             tailles = [stats["taille_instance"] for stats in liste_stats]
-            valeurs = [stats[cle_stat] for stats in liste_stats]
             if not tailles_ref:
                 tailles_ref = tailles
                 if cle_top_k is not None:
                     valeurs_k_ref = [
                         round(stats[cle_top_k]) for stats in liste_stats
                     ]
-            axes.plot(tailles, valeurs, marker="o", label=nom_dataset)
+
+            couleur = palette(idx_dataset % 10)
+            for cle_stat, suffixe_label, style_ligne, marqueur in series:
+                valeurs = [stats[cle_stat] for stats in liste_stats]
+                label = (
+                    f"{nom_dataset} — {suffixe_label}"
+                    if suffixe_label
+                    else nom_dataset
+                )
+                axes.plot(
+                    tailles,
+                    valeurs,
+                    color=couleur,
+                    linestyle=style_ligne,
+                    marker=marqueur,
+                    linewidth=1.8,
+                    markersize=6,
+                    label=label,
+                )
 
         if len(tailles_ref) > 1:
             axes.set_xscale("log")
@@ -277,14 +325,23 @@ def afficher_comparaison_datasets(
         )
         axes.set_ylabel(label_y)
         axes.grid(True, which="major", alpha=0.3)
-        axes.legend()
         figure.tight_layout()
 
-        chemin_png = dossier / f"{cle_stat}.png"
-        figure.savefig(chemin_png, dpi=150)
+        chemin_png = dossier / f"{nom_fichier}.png"
+        figure.savefig(chemin_png, dpi=150, bbox_inches="tight")
+
+        if exporter_legende_separee:
+            ncol_legende = 2 if len(series) > 1 else 1
+            handles, labels = axes.get_legend_handles_labels()
+            _exporter_legende_separee(
+                handles,
+                labels,
+                dossier / f"legende_{nom_fichier}.png",
+                ncol=ncol_legende,
+            )
 
         if backend_interactif:
-            figures[cle_stat] = (figure, axes)
+            figures[nom_fichier] = (figure, axes)
         else:
             plt.close(figure)
 

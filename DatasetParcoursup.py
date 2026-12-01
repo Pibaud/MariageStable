@@ -2,19 +2,13 @@ from Dataset import Dataset
 
 
 class DatasetParcoursup(Dataset):
-    """Modèle Parcoursup avec double hiérarchie (élèves et établissements) et bruit.
-
-    Implémente l'équation de Fenoaltea et al. (2021) des deux côtés :
-    - V_{e,s} = omega_etudiants * F_s + (1 - omega_etudiants) * eta_{e,s}
-    - U_{s,e} = omega_etablissements * G_e + (1 - omega_etablissements) * xi_{s,e}
-    """
-
+    
     def __init__(
         self,
         nbStudents: int,
         nbEstablishments: int,
-        omega_etudiants: float = 0.7,
-        omega_etablissements: float = 0.9,
+        omega_etudiants: float = 0.6,
+        omega_etablissements: float = 0.85,
         seed: int | None = None,
     ):
         if not (0.0 <= omega_etudiants <= 1.0):
@@ -36,7 +30,6 @@ class DatasetParcoursup(Dataset):
     def _generer_preferences(self) -> None:
         rand = self._rng.random
 
-        # Hiérarchies intrinsèques (F_s pour les établissements, G_e pour les étudiants)
         self.attractivite_etablissements = {
             etab: rand() for etab in self.establishments_list
         }
@@ -44,7 +37,6 @@ class DatasetParcoursup(Dataset):
             etu: rand() for etu in self.students_list
         }
 
-        # Préférences des étudiants sur les établissements
         w_etu = self.omega_etudiants
         bruit_etu = 1.0 - w_etu
         base_etabs = [
@@ -60,7 +52,6 @@ class DatasetParcoursup(Dataset):
             scores.sort(reverse=True)
             self.students[etudiant] = [etab for _, etab in scores]
 
-        # Préférences des établissements sur les étudiants
         w_etab = self.omega_etablissements
         bruit_etab = 1.0 - w_etab
         base_etus = [
