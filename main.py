@@ -11,7 +11,7 @@ from mariagestable import (
 
 SEED = 42
 NB_EXPERIENCES = 10
-
+N = [10, 25, 50, 100, 250, 500, 1000]
 
 def calculer_stats_moyennes(
     taille_instance: int,
@@ -66,12 +66,10 @@ def executer_scenario(
 
 
 def main():
-    nb = [10, 25, 50, 100, 250, 500, 1000]
-
     scenarios = [
         ("Dataset Aléatoire", DatasetAleatoire, {}),
         (
-            "Dataset Parcoursup (ω_etu=0.60, ω_etab=0.85)",
+            "Dataset Parcoursup",
             DatasetParcoursup,
             {
                 "omega_etudiants": 0.60,
@@ -83,7 +81,7 @@ def main():
     resultats: dict[str, list[dict[str, int | float]]] = {}
     for nom_scenario, classe_dataset, kwargs_dataset in scenarios:
         resultats[nom_scenario] = executer_scenario(
-            nb,
+            N,
             NB_EXPERIENCES,
             classe_dataset,
             **kwargs_dataset,

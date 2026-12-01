@@ -9,46 +9,39 @@ from matplotlib.ticker import NullFormatter, ScalarFormatter
 METRIQUES_COMPARAISON: list[tuple[str, str, str, bool, str | None]] = [
     (
         "top_k_coverage_etudiants",
-        "Top-k sliding coverage des étudiants (k = round(n / log₂(n)))",
+        "Top-k coverage des étudiants",
         "Couverture (%)",
         False,
         "top_k_etudiants",
     ),
     (
         "top_k_coverage_etablissements",
-        "Top-k sliding coverage des établissements (k = round(n / log₂(n)))",
+        "Top-k coverage des établissements",
         "Couverture (%)",
         False,
         "top_k_etablissements",
     ),
     (
-        "rang_moyen_etudiants",
-        "Rang moyen des étudiants",
-        "Rang moyen",
+        "rang_moyen_normalise_etudiants",
+        "Rang moyen normalisé des étudiants",
+        "Rang moyen normalisé (%)",
         False,
         None,
     ),
     (
-        "rang_moyen_etablissements",
-        "Rang moyen des établissements",
-        "Rang moyen",
+        "rang_moyen_normalise_etablissements",
+        "Rang moyen normalisé des établissements",
+        "Rang moyen normalisé (%)",
         False,
         None,
     ),
     (
         "egalitarian_cost",
-        "Egalitarian cost (somme totale des rangs)",
+        "Coût égalitaire brut",
         "Coût total (échelle log)",
         True,
         None,
-    ),
-    (
-        "egalitarian_cost_moyen",
-        "Egalitarian cost moyen (par participant)",
-        "Rang moyen global",
-        False,
-        None,
-    ),
+    )
 ]
 
 
@@ -117,6 +110,13 @@ def _calculer_top_k_coverage(rangs, taille_population: int) -> tuple[int, float]
     return top_k, couverture
 
 
+def _normaliser_rang_moyen(rang_moyen: float, taille_liste: int) -> float:
+    """Normalise un rang moyen (1..taille_liste) en pourcentage sur [0, 100]."""
+    if taille_liste <= 1:
+        return 0.0
+    return ((rang_moyen - 1.0) / (taille_liste - 1.0)) * 100.0
+
+
 def _calculer_rangs(donnees, affectations):
     etu_pref = donnees.getStudents()
     fac_pref = donnees.getEstablishments()
@@ -164,10 +164,17 @@ def calculer_stats(donnees, affectations) -> dict[str, int | float]:
 
     rang_moyen_etu = sum(rangs_etu.values()) / nb_etudiants
     rang_moyen_fac = sum(rangs_fac.values()) / nb_etablissements
-    egalitarian_cost = sum(rangs_etu.values()) + sum(rangs_individuels_fac)
-    egalitarian_cost_moyen = egalitarian_cost / (
-        nb_etudiants + len(rangs_individuels_fac)
+
+    # Chaque étudiant classe nb_etablissements choix ; chaque établissement classe nb_etudiants choix
+    rang_moyen_norm_etu = _normaliser_rang_moyen(
+        rang_moyen_etu, nb_etablissements
     )
+    rang_moyen_norm_fac = _normaliser_rang_moyen(
+        rang_moyen_fac, nb_etudiants
+    )
+
+    egalitarian_cost = sum(rangs_etu.values()) + sum(rangs_individuels_fac)
+    total_participants = nb_etudiants + len(rangs_individuels_fac)
 
     return {
         "taille_instance": nb_etudiants,
@@ -175,10 +182,9 @@ def calculer_stats(donnees, affectations) -> dict[str, int | float]:
         "top_k_coverage_etudiants": couverture_top_k_etu,
         "top_k_etablissements": top_k_fac,
         "top_k_coverage_etablissements": couverture_top_k_fac,
-        "rang_moyen_etudiants": rang_moyen_etu,
-        "rang_moyen_etablissements": rang_moyen_fac,
-        "egalitarian_cost": egalitarian_cost,
-        "egalitarian_cost_moyen": egalitarian_cost_moyen,
+        "rang_moyen_normalise_etudiants": rang_moyen_norm_etu,
+        "rang_moyen_normalise_etablissements": rang_moyen_norm_fac,
+        "egalitarian_cost": egalitarian_cost
     }
 
 

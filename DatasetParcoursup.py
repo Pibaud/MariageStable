@@ -4,7 +4,7 @@ from Dataset import Dataset
 class DatasetParcoursup(Dataset):
     """Modèle Parcoursup avec double hiérarchie (élèves et établissements) et bruit.
 
-    Implémente l'équation (23) de Fenoaltea et al. (2021) des deux côtés du marché :
+    Implémente l'équation de Fenoaltea et al. (2021) des deux côtés :
     - V_{e,s} = omega_etudiants * F_s + (1 - omega_etudiants) * eta_{e,s}
     - U_{s,e} = omega_etablissements * G_e + (1 - omega_etablissements) * xi_{s,e}
     """
